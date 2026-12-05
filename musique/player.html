@@ -1,0 +1,210 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="UTF-8">
+<title>Lecteur musique — Bulle Bleue</title>
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<script>
+(function(){
+  try {
+    var t = localStorage.getItem('bb_theme');
+    if (t) document.documentElement.setAttribute('data-theme', t);
+  } catch(e){}
+})();
+</script>
+<style>
+  :root {
+    --bg1:#0a2235; --bg2:#1d4a7a; --bg3:#f5b042;
+    --c-text:#f3f6fb;
+    --c-glass:rgba(255,255,255,0.10);
+    --c-border:rgba(255,255,255,0.25);
+    --c-accent:#ffb733;
+    --c-accent-2:#6cc6ff;
+  }
+  html[data-theme="light"]{
+    --bg1:#fdf6ec; --bg2:#cfe4f7; --bg3:#ffb733;
+    --c-text:#1a2233;
+    --c-glass:rgba(255,255,255,0.65);
+    --c-border:rgba(20,40,80,0.20);
+    --c-accent:#d97706; --c-accent-2:#1b6fb8;
+  }
+  *{box-sizing:border-box;}
+  html,body{margin:0;padding:0;min-height:100%;color:var(--c-text);}
+  body{
+    font-family:'Segoe UI', Tahoma, sans-serif;
+    background:
+      radial-gradient(circle at 20% 10%, rgba(108,198,255,0.45) 0, transparent 50%),
+      radial-gradient(circle at 80% 90%, rgba(255,183,51,0.45) 0, transparent 50%),
+      linear-gradient(135deg, var(--bg1), var(--bg2), var(--bg3));
+    background-attachment: fixed;
+    padding:18px;
+  }
+  header{
+    text-align:center;
+    padding:14px 12px;
+    background:var(--c-glass);
+    border:1px solid var(--c-border);
+    border-radius:18px;
+    backdrop-filter: blur(8px);
+    margin-bottom:14px;
+  }
+  header h1{margin:0;font-size:1.4rem;letter-spacing:0.5px;}
+  header p{margin:6px 0 0;font-size:0.85rem;opacity:0.85;}
+  .now{
+    margin:0 0 12px;
+    padding:14px;
+    background:var(--c-glass);
+    border:1px solid var(--c-border);
+    border-radius:14px;
+    text-align:center;
+    backdrop-filter: blur(8px);
+  }
+  .now .title{font-weight:700;font-size:1.05rem;margin-bottom:8px;word-break:break-word;}
+  audio{width:100%;}
+  .controls{
+    display:flex;gap:8px;justify-content:center;margin:10px 0;flex-wrap:wrap;
+  }
+  .controls button{
+    font-family:inherit;font-weight:700;color:#fff;border:none;cursor:pointer;
+    padding:8px 14px;border-radius:999px;
+    background:linear-gradient(135deg,var(--c-accent-2),var(--c-accent));
+    box-shadow:0 4px 12px rgba(0,0,0,0.3);
+  }
+  .controls button:hover{filter:brightness(1.07);}
+  .playlist{
+    list-style:none;margin:0;padding:0;
+    max-height:46vh;overflow:auto;
+    background:var(--c-glass);
+    border:1px solid var(--c-border);
+    border-radius:14px;
+    backdrop-filter: blur(8px);
+  }
+  .playlist li{
+    padding:10px 14px;border-bottom:1px solid var(--c-border);
+    cursor:pointer;display:flex;justify-content:space-between;gap:10px;align-items:center;
+    transition:background .15s;
+  }
+  .playlist li:last-child{border-bottom:none;}
+  .playlist li:hover{background:rgba(255,255,255,0.10);}
+  .playlist li.active{background:var(--c-accent);color:#1a1a1a;font-weight:700;}
+  .playlist .pname{flex:1;word-break:break-word;}
+  .playlist .psize{font-size:0.75rem;opacity:0.75;}
+  .row{display:flex;gap:8px;align-items:center;justify-content:center;margin-top:8px;}
+  label{font-size:0.85rem;}
+  footer{margin-top:12px;text-align:center;font-size:0.75rem;opacity:0.7;}
+</style>
+
+    <link rel="stylesheet" href="https://filedn.eu/llN3kr5vmyEBPIWCwFj3O6h/Site_Web/basedusite.css">
+    <link rel="stylesheet" href="https://filedn.eu/llN3kr5vmyEBPIWCwFj3O6h/Site_Web/style.css">
+    <script src="https://filedn.eu/llN3kr5vmyEBPIWCwFj3O6h/Site_Web/script.js" defer></script>
+    <script src="https://filedn.eu/llN3kr5vmyEBPIWCwFj3O6h/Site_Web/menu.js" defer></script>
+</head>
+<body>
+<header>
+  <h1>🎵 Lecteur musique</h1>
+  <p>Cette fenêtre reste ouverte pour préserver la lecture entre les pages.</p>
+</header>
+
+<div class="now">
+  <div class="title" id="now-title">—</div>
+  <audio id="audio" controls preload="metadata"></audio>
+  <div class="controls">
+    <button id="prev">⏮ Précédent</button>
+    <button id="next">Suivant ⏭</button>
+    <button id="shuffle">🔀 Aléatoire</button>
+  </div>
+  <div class="row">
+    <label><input type="checkbox" id="loopAll" checked> Boucle playlist</label>
+    <label><input type="checkbox" id="autoplay" checked> Enchaîner</label>
+  </div>
+</div>
+
+<ul class="playlist" id="pl"></ul>
+
+<footer>Bulle Bleue · Lecteur hors-ligne</footer>
+
+<script>
+(function(){
+  var TRACKS = [
+    { name: 'Musique (1).mp3', file: 'Musique (1).mp3' },
+    { name: 'Musique (2).mp3', file: 'Musique (2).mp3' },
+    { name: 'Musique (3).mp3', file: 'Musique (3).mp3' },
+    { name: 'Musique (4).mp3', file: 'Musique (4).mp3' },
+    { name: 'Musique (5).mp3', file: 'Musique (5).mp3' },
+    { name: 'Musique (6).mp3', file: 'Musique (6).mp3' },
+    { name: 'Musique (7).mp3', file: 'Musique (7).mp3' }
+  ];
+
+  var audio = document.getElementById('audio');
+  var pl = document.getElementById('pl');
+  var nowTitle = document.getElementById('now-title');
+  var idx = 0;
+  var shuffled = false;
+
+  try {
+    var saved = parseInt(localStorage.getItem('bb_music_idx') || '0', 10);
+    if (!isNaN(saved) && saved >= 0 && saved < TRACKS.length) idx = saved;
+  } catch(e){}
+
+  function render(){
+    pl.innerHTML = '';
+    TRACKS.forEach(function(tr, i){
+      var li = document.createElement('li');
+      li.dataset.i = i;
+      if (i === idx) li.classList.add('active');
+      var sp = document.createElement('span');
+      sp.className = 'pname';
+      sp.textContent = (i+1) + '. ' + tr.name;
+      li.appendChild(sp);
+      pl.appendChild(li);
+    });
+  }
+  function load(i, play){
+    idx = ((i % TRACKS.length) + TRACKS.length) % TRACKS.length;
+    audio.src = encodeURI(TRACKS[idx].file);
+    nowTitle.textContent = TRACKS[idx].name;
+    render();
+    try { localStorage.setItem('bb_music_idx', String(idx)); } catch(e){}
+    if (play) {
+      var p = audio.play();
+      if (p && p.catch) p.catch(function(){});
+    }
+  }
+  function nextIdx(){
+    if (shuffled) {
+      var n;
+      do { n = Math.floor(Math.random() * TRACKS.length); } while (n === idx && TRACKS.length > 1);
+      return n;
+    }
+    return (idx + 1) % TRACKS.length;
+  }
+
+  pl.addEventListener('click', function(e){
+    var li = e.target.closest('li');
+    if (!li) return;
+    load(parseInt(li.dataset.i, 10), true);
+  });
+  document.getElementById('prev').addEventListener('click', function(){
+    load(idx - 1, !audio.paused);
+  });
+  document.getElementById('next').addEventListener('click', function(){
+    load(nextIdx(), !audio.paused);
+  });
+  document.getElementById('shuffle').addEventListener('click', function(){
+    shuffled = !shuffled;
+    this.style.outline = shuffled ? '2px solid #fff' : 'none';
+  });
+  audio.addEventListener('ended', function(){
+    var ap = document.getElementById('autoplay').checked;
+    var loop = document.getElementById('loopAll').checked;
+    if (!ap) return;
+    var n = nextIdx();
+    if (!loop && n === 0 && idx === TRACKS.length - 1) return;
+    load(n, true);
+  });
+
+  load(idx, false);
+})();
+</script>
+</body>
+</html>
